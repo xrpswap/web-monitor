@@ -1,0 +1,18 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 3000,
+    "adminToken": "change-me",
+    "vps_key": "ak_live_xxxxxxxx",
+    "service_key": "ak_live_yyyyyyyy",
+    "dataDir": "./data"
+  },
+  "thresholds": {
+    "usagePct": 90,
+    "consecutiveHits": 2,
+    "siteFailStreak": 3,
+    "alertCooldownSec": 86400,
+    "sslWarnDays": 30,
+    "successStatuses": ["OK", "Success", "Done"]
+  }
+}

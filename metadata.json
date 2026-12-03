@@ -1,0 +1,6 @@
+{
+  "name": "基础设施监控台",
+  "description": "纯 Node.js 零依赖监控面板，支持 VPS、网站连通性、SSL 证书到期、业务服务状态监控与 ntfy 中文通知。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

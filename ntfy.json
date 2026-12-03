@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "baseUrl": "https://ntfy.example.com",
+  "topic": "vps_alerts",
+  "token": ""
+}
