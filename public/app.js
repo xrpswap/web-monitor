@@ -286,18 +286,35 @@
     return '<span class="status-label ' + cls + '"><span class="status-dot"></span><span>' + escapeHtml(text) + '</span></span>';
   }
 
-  function renderMeter(pct) {
+  function renderMeter(pct, prefixText) {
     if (pct === null || pct === undefined || !Number.isFinite(Number(pct))) {
       return '<span class="tabular" style="color:var(--text-muted)">—</span>';
     }
-    var val = Math.max(0, Math.min(100, Math.round(Number(pct) * 10) / 10));
-    var fillClass = val >= 90 ? 'crit' : (val >= 75 ? 'warn' : '');
+    var rawVal = Math.round(Number(pct) * 10) / 10;
+    var barWidth = Math.max(0, Math.min(100, rawVal));
+    var fillClass = rawVal >= 90 ? 'crit' : (rawVal >= 75 ? 'warn' : '');
+    var infoHtml = prefixText
+      ? '<span class="meter-info tabular">' + escapeHtml(prefixText) + '</span>'
+      : '<span></span>';
     return (
       '<div class="meter-cell">' +
-        '<div class="meter-row"><span class="tabular">' + val.toFixed(1) + '%</span></div>' +
-        '<div class="meter-track"><div class="meter-fill ' + fillClass + '" style="width:' + val + '%"></div></div>' +
+        '<div class="meter-row">' +
+          infoHtml +
+          '<span class="meter-pct tabular">' + rawVal.toFixed(1) + '%</span>' +
+        '</div>' +
+        '<div class="meter-track"><div class="meter-fill ' + fillClass + '" style="width:' + barWidth + '%"></div></div>' +
       '</div>'
     );
+  }
+
+  function formatCapacityInfo(usedG, totalG) {
+    if (typeof usedG === 'number' && typeof totalG === 'number') {
+      return usedG + 'G / ' + totalG + 'G';
+    }
+    if (typeof totalG === 'number') {
+      return totalG + 'G';
+    }
+    return '';
   }
 
   function renderHourlyChartSvg(buckets) {
@@ -539,16 +556,20 @@
         : (n.status === 'alert' ? renderStatusLabel('status-warn', '指标告警') : renderStatusLabel('status-ok', '在线'));
 
       var m = n.metrics || {};
+      var cpuInfo = Array.isArray(m.cpuCores) && m.cpuCores.length > 0 ? m.cpuCores.length + ' 核' : '';
+      var memInfo = formatCapacityInfo(m.memUsedG, m.memTotalG);
+      var diskInfo = formatCapacityInfo(m.diskUsedG, m.diskTotalG);
+
       var dirsHtml = '';
       if (hasDirs) {
         if (!n.diskDirs || n.diskDirs.length === 0) {
           dirsHtml = '<td><span style="color:var(--text-muted)">—</span></td>';
         } else {
-          dirsHtml = '<td>' + n.diskDirs.map(function (d) {
+          dirsHtml = '<td><div class="dir-meters">' + n.diskDirs.map(function (d) {
             if (!d.exists) return '<div class="cell-sub" style="color:var(--crit)">' + escapeHtml(d.name) + ': ' + escapeHtml(d.error || '不可用') + '</div>';
             if (d.stale) return '<div class="cell-sub">' + escapeHtml(d.name) + ': 数据更新中</div>';
-            return '<div class="tabular" style="font-size:12px;">' + escapeHtml(d.name) + ' ' + d.dirSizeG + 'G / ' + d.thresholdG + 'G (' + d.pct + '%)</div>';
-          }).join('') + '</td>';
+            return renderMeter(d.pct, d.name + ' ' + d.dirSizeG + 'G / ' + d.thresholdG + 'G');
+          }).join('') + '</div></td>';
         }
       }
 
@@ -559,9 +580,9 @@
             '<div class="cell-sub">' + escapeHtml((m.platform || '') + (m.hostname ? ' · ' + m.hostname : '')) + (n.incomplete ? ' · 指标不完整' : '') + '</div>' +
           '</td>' +
           '<td>' + stHtml + '</td>' +
-          '<td>' + renderMeter(m.cpu) + '</td>' +
-          '<td>' + renderMeter(m.mem) + '</td>' +
-          '<td>' + renderMeter(m.disk) + '</td>' +
+          '<td>' + renderMeter(m.cpu, cpuInfo) + '</td>' +
+          '<td>' + renderMeter(m.mem, memInfo) + '</td>' +
+          '<td>' + renderMeter(m.disk, diskInfo) + '</td>' +
           dirsHtml +
           '<td class="num-col">' + escapeHtml(formatRelativeSec(n.silenceSec)) + '<div class="cell-sub">' + escapeHtml(formatBJT(n.lastReportAt)) + '</div></td>' +
           '<td class="num-col">' + (n.onlineState === 'down' ? escapeHtml(formatDurationSec(n.offlineSec)) : '—') + '</td>' +
@@ -595,12 +616,17 @@
       : (d.status === 'alert' ? renderStatusLabel('status-warn', '指标告警') : renderStatusLabel('status-ok', '在线'));
 
     var dirRows = (d.diskDirs || []).map(function (dir) {
+      var dirCell = dir.exists
+        ? (dir.stale
+            ? '<span style="color:var(--text-muted)">数据更新中 (' + dir.dirSizeG + 'G / ' + dir.thresholdG + 'G)</span>'
+            : renderMeter(dir.pct, dir.dirSizeG + 'G / ' + dir.thresholdG + 'G'))
+        : '<span style="color:var(--crit)">' + escapeHtml(dir.error || '不存在') + '</span>';
       return (
         '<tr>' +
           '<td class="cell-primary">' + escapeHtml(dir.name) + '</td>' +
           '<td class="mono">' + escapeHtml(dir.path) + '</td>' +
           '<td>' + (dir.mode === 'mount' ? '独立挂载 (statfs)' : '目录扫描 (du)') + '</td>' +
-          '<td class="num-col">' + (dir.exists ? (dir.dirSizeG + 'G / ' + dir.thresholdG + 'G (' + dir.pct + '%)') : escapeHtml(dir.error || '不存在')) + '</td>' +
+          '<td>' + dirCell + '</td>' +
           '<td class="num-col">' + (dir.stale ? '已过期 (>15m)' : (dir.measureAgeSec !== undefined ? dir.measureAgeSec + ' 秒前' : '—')) + '</td>' +
         '</tr>'
       );
@@ -621,6 +647,11 @@
       );
     }).join('');
 
+    var cpuCoresCount = Array.isArray(m.cpuCores) && m.cpuCores.length > 0 ? m.cpuCores.length : null;
+    var cpuHeadMeta = cpuCoresCount ? cpuCoresCount + ' 核 · ' : '';
+    var memHeadMeta = formatCapacityInfo(m.memUsedG, m.memTotalG) ? formatCapacityInfo(m.memUsedG, m.memTotalG) + ' · ' : '';
+    var diskHeadMeta = formatCapacityInfo(m.diskUsedG, m.diskTotalG) ? formatCapacityInfo(m.diskUsedG, m.diskTotalG) + ' · ' : '';
+
     return (
       '<div class="page-head">' +
         '<div>' +
@@ -635,15 +666,15 @@
 
       '<div class="chart-grid-3">' +
         '<div class="spark-box">' +
-          '<div class="spark-head"><span class="spark-title">CPU 使用率</span><span class="spark-val tabular">' + (typeof m.cpu === 'number' ? m.cpu.toFixed(1) + '%' : '—') + '</span></div>' +
+          '<div class="spark-head"><span class="spark-title">CPU 使用率</span><span class="spark-val tabular"><span class="meter-info" style="font-weight:500;">' + escapeHtml(cpuHeadMeta) + '</span>' + (typeof m.cpu === 'number' ? m.cpu.toFixed(1) + '%' : '—') + '</span></div>' +
           renderSparklineSvg(d.samples, 'cpu', '#2563eb') +
         '</div>' +
         '<div class="spark-box">' +
-          '<div class="spark-head"><span class="spark-title">内存使用率</span><span class="spark-val tabular">' + (typeof m.mem === 'number' ? m.mem.toFixed(1) + '%' : '—') + '</span></div>' +
+          '<div class="spark-head"><span class="spark-title">内存使用率</span><span class="spark-val tabular"><span class="meter-info" style="font-weight:500;">' + escapeHtml(memHeadMeta) + '</span>' + (typeof m.mem === 'number' ? m.mem.toFixed(1) + '%' : '—') + '</span></div>' +
           renderSparklineSvg(d.samples, 'mem', '#0f172a') +
         '</div>' +
         '<div class="spark-box">' +
-          '<div class="spark-head"><span class="spark-title">系统磁盘使用率</span><span class="spark-val tabular">' + (typeof m.disk === 'number' ? m.disk.toFixed(1) + '%' : '—') + '</span></div>' +
+          '<div class="spark-head"><span class="spark-title">系统磁盘使用率</span><span class="spark-val tabular"><span class="meter-info" style="font-weight:500;">' + escapeHtml(diskHeadMeta) + '</span>' + (typeof m.disk === 'number' ? m.disk.toFixed(1) + '%' : '—') + '</span></div>' +
           renderSparklineSvg(d.samples, 'disk', '#d97706') +
         '</div>' +
       '</div>' +
@@ -652,9 +683,11 @@
         '<div class="panel-header"><h2 class="panel-title">主机摘要</h2></div>' +
         '<div class="kv-grid">' +
           '<div class="kv-item"><span class="kv-key">主机名 / 平台</span><span class="kv-val mono">' + escapeHtml((m.hostname || '—') + ' / ' + (m.platform || '—')) + '</span></div>' +
-          '<div class="kv-item"><span class="kv-key">运行时长</span><span class="kv-val tabular">' + escapeHtml(formatDurationSec(m.uptime)) + '</span></div>' +
+          '<div class="kv-item"><span class="kv-key">CPU 核心数</span><span class="kv-val tabular">' + (cpuCoresCount ? cpuCoresCount + ' 核' : '—') + '</span></div>' +
           '<div class="kv-item"><span class="kv-key">内存用量</span><span class="kv-val tabular">' + (m.memUsedG !== null && m.memUsedG !== undefined ? m.memUsedG + 'G / ' + m.memTotalG + 'G' : '—') + '</span></div>' +
           '<div class="kv-item"><span class="kv-key">系统盘用量</span><span class="kv-val tabular">' + (m.diskUsedG !== null && m.diskUsedG !== undefined ? m.diskUsedG + 'G / ' + m.diskTotalG + 'G' : '—') + '</span></div>' +
+          '<div class="kv-item"><span class="kv-key">运行时长</span><span class="kv-val tabular">' + escapeHtml(formatDurationSec(m.uptime)) + '</span></div>' +
+          '<div class="kv-item"><span class="kv-key">Load1 负载</span><span class="kv-val tabular">' + (m.load1 !== null && m.load1 !== undefined ? m.load1 : '—') + '</span></div>' +
         '</div>' +
       '</div>' +
 
