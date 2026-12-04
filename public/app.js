@@ -64,9 +64,14 @@
     if (!sec || sec <= 0) return '—';
     if (sec < 60) return sec + ' 秒';
     if (sec < 3600) return Math.floor(sec / 60) + ' 分钟';
-    var h = Math.floor(sec / 3600);
-    var m = Math.floor((sec % 3600) / 60);
-    return h + ' 小时 ' + m + ' 分';
+    if (sec < 86400) {
+      var h = Math.floor(sec / 3600);
+      var m = Math.floor((sec % 3600) / 60);
+      return h + ' 小时 ' + m + ' 分';
+    }
+    var days = Math.floor(sec / 86400);
+    var hours = Math.floor((sec % 86400) / 3600);
+    return days + ' 天 ' + hours + ' 小时';
   }
 
   function getAdminToken() {
@@ -584,8 +589,7 @@
           '<td>' + renderMeter(m.mem, memInfo) + '</td>' +
           '<td>' + renderMeter(m.disk, diskInfo) + '</td>' +
           dirsHtml +
-          '<td class="num-col">' + escapeHtml(formatRelativeSec(n.silenceSec)) + '<div class="cell-sub">' + escapeHtml(formatBJT(n.lastReportAt)) + '</div></td>' +
-          '<td class="num-col">' + (n.onlineState === 'down' ? escapeHtml(formatDurationSec(n.offlineSec)) : '—') + '</td>' +
+          '<td class="num-col">' + escapeHtml(formatDurationSec(m.uptime)) + '</td>' +
           '<td class="num-col"><a href="/vps/' + encodeURIComponent(n.name) + '" data-nav="/vps/' + encodeURIComponent(n.name) + '" class="btn-secondary btn-sm">详情</a></td>' +
         '</tr>'
       );
@@ -601,7 +605,7 @@
       '<div class="panel">' +
         (list.length === 0
           ? '<div class="empty-state"><p class="empty-title">等待上报（重启后需重新上报）</p><p class="empty-desc">VPS 目标不落盘。在目标服务器运行 agents/linux.js、agents/windows.js 或 agents/mac.js 后将自动出现在此列表。</p></div>'
-          : '<div class="table-wrap"><table><thead><tr><th>节点名称</th><th>状态</th><th>CPU</th><th>内存</th><th>系统磁盘</th>' + (hasDirs ? '<th>自定义目录</th>' : '') + '<th class="num-col">最后心跳</th><th class="num-col">离线时长</th><th class="num-col">操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>') +
+          : '<div class="table-wrap"><table><thead><tr><th>节点名称</th><th>状态</th><th>CPU</th><th>内存</th><th>系统磁盘</th>' + (hasDirs ? '<th>自定义目录</th>' : '') + '<th class="num-col">运行时长</th><th class="num-col">操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>') +
       '</div>'
     );
   }
@@ -688,6 +692,8 @@
           '<div class="kv-item"><span class="kv-key">系统盘用量</span><span class="kv-val tabular">' + (m.diskUsedG !== null && m.diskUsedG !== undefined ? m.diskUsedG + 'G / ' + m.diskTotalG + 'G' : '—') + '</span></div>' +
           '<div class="kv-item"><span class="kv-key">运行时长</span><span class="kv-val tabular">' + escapeHtml(formatDurationSec(m.uptime)) + '</span></div>' +
           '<div class="kv-item"><span class="kv-key">Load1 负载</span><span class="kv-val tabular">' + (m.load1 !== null && m.load1 !== undefined ? m.load1 : '—') + '</span></div>' +
+          '<div class="kv-item"><span class="kv-key">最后心跳</span><span class="kv-val tabular">' + escapeHtml(formatRelativeSec(d.silenceSec) + ' (' + formatBJT(d.lastReportAt) + ')') + '</span></div>' +
+          '<div class="kv-item"><span class="kv-key">离线时长</span><span class="kv-val tabular">' + (d.onlineState === 'down' ? escapeHtml(formatDurationSec(d.offlineSec)) : '—') + '</span></div>' +
         '</div>' +
       '</div>' +
 
