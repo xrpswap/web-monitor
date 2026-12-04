@@ -335,7 +335,6 @@ async function main() {
     const dirTimer = setInterval(() => {
       measureDiskDirs(cfg.diskDirs).catch(() => {});
     }, DIR_MEASURE_INTERVAL_MS);
-    if (typeof dirTimer.unref === 'function') dirTimer.unref();
   }
 
   let running = false;
@@ -359,7 +358,6 @@ async function main() {
   const reportTimer = setInterval(() => {
     tick().catch(() => {});
   }, cfg.intervalSec * 1000);
-  if (typeof reportTimer.unref === 'function') reportTimer.unref();
 
   let exiting = false;
   async function shutdown(sig) {
