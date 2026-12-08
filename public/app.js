@@ -814,28 +814,27 @@
         ? renderStatusLabel('status-crit', '失联')
         : (s.status === 'alert' ? renderStatusLabel('status-crit', '状态异常') : renderStatusLabel('status-ok', '正常'));
 
+      var msgHtml = '<span style="color:var(--text-muted)">—</span>';
+      if (s.lastMessageDesc) {
+        var msgColor = s.lastMessageOk === false ? 'var(--crit)' : 'var(--ok)';
+        var statusPrefix = s.lastMessageStatus
+          ? '<span class="mono" style="color:' + msgColor + ';font-weight:600;">' + escapeHtml(s.lastMessageStatus) + '</span> · '
+          : '';
+        var msgTime = s.lastMessageAt ? '<div class="cell-sub">' + escapeHtml(formatBJT(s.lastMessageAt)) + '</div>' : '';
+        msgHtml = '<div>' + statusPrefix + escapeHtml(s.lastMessageDesc) + '</div>' + msgTime;
+      }
+
       return (
         '<tr class="' + (s.onlineState === 'down' ? 'row-offline' : '') + '">' +
           '<td class="cell-primary">' + escapeHtml(s.name) + '</td>' +
           '<td>' + stHtml + '</td>' +
           '<td class="mono">' + escapeHtml(s.lastStatus || '—') + '</td>' +
           '<td>' + (s.lastDesc ? escapeHtml(s.lastDesc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
-          '<td>' + (s.lastErrorStatus ? '<span class="mono" style="color:var(--crit)">' + escapeHtml(s.lastErrorStatus) + '</span>' + (s.lastErrorDesc ? '<div class="cell-sub">' + escapeHtml(s.lastErrorDesc) + '</div>' : '') : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
+          '<td>' + msgHtml + '</td>' +
           '<td class="num-col">' + escapeHtml(formatRelativeSec(s.silenceSec)) + '<div class="cell-sub">' + escapeHtml(formatBJT(s.lastReportAt)) + '</div></td>' +
         '</tr>'
       );
     }).join('');
-
-    var originUrl = window.location.origin;
-    var monitorJsonSnippet = JSON.stringify({ serverUrl: originUrl, service_key: 'ak_live_yyyyyyyy' }, null, 2);
-    var usageSnippet =
-      "const { report } = require('./util.js');\n\n" +
-      "// 正常心跳（由业务方周期调用）\n" +
-      "setInterval(() => {\n" +
-      "  report('Email Service', 'OK');\n" +
-      "}, 30000);\n\n" +
-      "// 异常状态与说明\n" +
-      "report('Email Service', 'Warning', 'Fail to send to user.');";
 
     return (
       '<div class="page-head">' +
@@ -848,24 +847,7 @@
       '<div class="panel">' +
         (list.length === 0
           ? '<div class="empty-state"><p class="empty-title">等待上报（重启后需重新上报）</p><p class="empty-desc">业务服务携带 service_key 调用 report(name, status, desc) 后将自动出现在此列表。</p></div>'
-          : '<div class="table-wrap"><table><thead><tr><th>服务名称</th><th>运行状态</th><th>当前 Status</th><th>最近说明 (desc)</th><th>最近异常状态</th><th class="num-col">最后上报 (UTC+8)</th></tr></thead><tbody>' + rows + '</tbody></table></div>') +
-      '</div>' +
-
-      '<div class="panel">' +
-        '<div class="panel-header">' +
-          '<h2 class="panel-title">业务服务接入代码</h2>' +
-          '<span class="panel-meta">将 agents/util.js 与 monitor.json 拷贝至业务工程目录</span>' +
-        '</div>' +
-        '<div class="panel-body" style="display:flex;flex-direction:column;gap:16px;">' +
-          '<div>' +
-            '<div class="snippet-header"><span class="snippet-label">1. monitor.json（填写正确的 service_key）</span><button type="button" class="btn-secondary btn-sm copy-snippet-btn" data-copy-target="snippet-monitor">复制</button></div>' +
-            '<pre class="code-block" id="snippet-monitor">' + escapeHtml(monitorJsonSnippet) + '</pre>' +
-          '</div>' +
-          '<div>' +
-            '<div class="snippet-header"><span class="snippet-label">2. 业务代码调用示例</span><button type="button" class="btn-secondary btn-sm copy-snippet-btn" data-copy-target="snippet-usage">复制</button></div>' +
-            '<pre class="code-block" id="snippet-usage">' + escapeHtml(usageSnippet) + '</pre>' +
-          '</div>' +
-        '</div>' +
+          : '<div class="table-wrap"><table><thead><tr><th>服务名称</th><th>运行状态</th><th>当前 Status</th><th>最近说明 (desc)</th><th>最近上报消息</th><th class="num-col">最后上报 (UTC+8)</th></tr></thead><tbody>' + rows + '</tbody></table></div>') +
       '</div>'
     );
   }
