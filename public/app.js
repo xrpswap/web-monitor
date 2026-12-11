@@ -865,7 +865,7 @@
           '<td><div class="cell-primary">' + escapeHtml(s.name) + '</div>' + (s.isNotice ? '<div class="cell-sub">置顶通知服务（免告警）</div>' : '') + '</td>' +
           '<td>' + stHtml + '</td>' +
           '<td class="mono">' + escapeHtml(s.lastStatus || '—') + '</td>' +
-          '<td>' + (s.lastDesc ? escapeHtml(s.lastDesc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
+          '<td>' + (!s.isNotice && s.lastDesc ? escapeHtml(s.lastDesc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
           '<td>' + msgHtml + '</td>' +
           '<td class="num-col">' + escapeHtml(formatRelativeSec(s.silenceSec)) + '<div class="cell-sub">' + escapeHtml(formatBJT(s.lastReportAt)) + '</div></td>' +
         '</tr>'
