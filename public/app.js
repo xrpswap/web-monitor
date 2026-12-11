@@ -7,12 +7,14 @@
   var state = {
     route: normalizePath(window.location.pathname),
     incidentFilter: 'all',
+    noticeFilter: 'all',
     overview: null,
     nodes: null,
     vpsDetail: null,
     sites: null,
     ssl: null,
     incidents: null,
+    notices: null,
     config: null,
     pollTimer: null,
     loading: false,
@@ -428,11 +430,24 @@
     var elSsl = document.getElementById('nav-count-ssl');
     var elSvc = document.getElementById('nav-count-services');
     var elInc = document.getElementById('nav-count-incidents');
+    var elNot = document.getElementById('nav-count-notices');
     if (elVps) elVps.textContent = String(overview.vps.total);
     if (elSites) elSites.textContent = String(overview.sites.total);
     if (elSsl) elSsl.textContent = String(overview.ssl.total);
     if (elSvc) elSvc.textContent = String(overview.services.total);
     if (elInc) elInc.textContent = String(overview.incidents.openCount);
+    if (elNot) elNot.textContent = String(overview.notices ? overview.notices.totalCount : 0);
+  }
+
+  function renderNoticeLevelLabel(n) {
+    var text = n.status || (n.isOk ? 'OK' : 'Error');
+    if (n.isOk) {
+      return renderStatusLabel('status-ok', text);
+    }
+    if (String(text).toLowerCase().indexOf('warn') !== -1) {
+      return renderStatusLabel('status-warn', text);
+    }
+    return renderStatusLabel('status-crit', text);
   }
 
   function updateNavHighlight() {
@@ -463,6 +478,17 @@
           '<td><span class="cell-primary">' + escapeHtml(inc.displayName) + '</span><div class="cell-sub">' + escapeHtml(getNodeTypeLabel(inc.nodeType)) + ' · ' + escapeHtml(getRuleLabel(inc)) + '</div></td>' +
           '<td>' + (inc.desc ? escapeHtml(inc.desc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
           '<td class="num-col">' + escapeHtml(formatBJT(inc.openedAt)) + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    var recentNotices = ((ov.notices && ov.notices.recent) || []).slice(0, 3);
+    var noticeRows = recentNotices.map(function (n) {
+      return (
+        '<tr>' +
+          '<td>' + renderNoticeLevelLabel(n) + '</td>' +
+          '<td>' + (n.desc ? escapeHtml(n.desc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
+          '<td class="num-col">' + escapeHtml(formatBJT(n.createdAt)) + '</td>' +
         '</tr>'
       );
     }).join('');
@@ -547,6 +573,16 @@
         (ov.incidents.recentOpen.length === 0
           ? '<div class="empty-state"><p class="empty-title">当前无未恢复告警</p><p class="empty-desc">所有已监控的节点、站点、证书与服务均运行正常。</p></div>'
           : '<div class="table-wrap"><table><thead><tr><th>级别</th><th>对象与规则</th><th>说明</th><th class="num-col">触发时间 (UTC+8)</th></tr></thead><tbody>' + openRows + '</tbody></table></div>') +
+      '</div>' +
+
+      '<div class="panel">' +
+        '<div class="panel-header">' +
+          '<h2 class="panel-title">通知事件</h2>' +
+          '<a href="/notices" data-nav="/notices" class="btn-ghost btn-sm">查看全部 (' + (ov.notices ? ov.notices.totalCount : 0) + ')</a>' +
+        '</div>' +
+        (recentNotices.length === 0
+          ? '<div class="empty-state"><p class="empty-title">暂无通知记录</p><p class="empty-desc">通过 report(\'Notice\', \'OK\', \'...\') 上报的通知将显示在这里。</p></div>'
+          : '<div class="table-wrap"><table><thead><tr><th>级别</th><th>说明 (desc)</th><th class="num-col">通知时间 (UTC+8)</th></tr></thead><tbody>' + noticeRows + '</tbody></table></div>') +
       '</div>'
     );
   }
@@ -826,7 +862,7 @@
 
       return (
         '<tr class="' + (s.onlineState === 'down' ? 'row-offline' : '') + '">' +
-          '<td class="cell-primary">' + escapeHtml(s.name) + '</td>' +
+          '<td><div class="cell-primary">' + escapeHtml(s.name) + '</div>' + (s.isNotice ? '<div class="cell-sub">置顶通知服务（免告警）</div>' : '') + '</td>' +
           '<td>' + stHtml + '</td>' +
           '<td class="mono">' + escapeHtml(s.lastStatus || '—') + '</td>' +
           '<td>' + (s.lastDesc ? escapeHtml(s.lastDesc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
@@ -909,6 +945,40 @@
     );
   }
 
+  function renderNotices() {
+    var payload = state.notices || { notices: [] };
+    var list = payload.notices || [];
+
+    var rows = list.map(function (n) {
+      return (
+        '<tr>' +
+          '<td>' + renderNoticeLevelLabel(n) + '</td>' +
+          '<td>' + (n.desc ? escapeHtml(n.desc) : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
+          '<td class="num-col">' + escapeHtml(formatBJT(n.createdAt)) + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    return (
+      '<div class="page-head">' +
+        '<div>' +
+          '<h1 class="page-title">通知事件</h1>' +
+          '<p class="page-subtitle">来自 Notice 服务的通知记录 · 保留 24 小时内最多 100 条记录，并始终保护最近 10 条</p>' +
+        '</div>' +
+        '<div class="segmented">' +
+          '<button type="button" class="seg-btn ' + (state.noticeFilter === 'all' ? 'active' : '') + '" data-notice-filter="all">全部</button>' +
+          '<button type="button" class="seg-btn ' + (state.noticeFilter === 'ok' ? 'active' : '') + '" data-notice-filter="ok">正常</button>' +
+          '<button type="button" class="seg-btn ' + (state.noticeFilter === 'error' ? 'active' : '') + '" data-notice-filter="error">异常</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        (list.length === 0
+          ? '<div class="empty-state"><p class="empty-title">暂无符合条件的通知记录</p><p class="empty-desc">调用 report(\'Notice\', \'OK\', \'Everything fine\') 或 report(\'Notice\', \'Error\', \'...\') 即可推送通知事件。</p></div>'
+          : '<div class="table-wrap"><table><thead><tr><th>级别</th><th>说明 (desc)</th><th class="num-col">通知时间 (UTC+8)</th></tr></thead><tbody>' + rows + '</tbody></table></div>') +
+      '</div>'
+    );
+  }
+
   function renderConfig() {
     var cfg = state.config;
     if (!cfg) return '<div class="empty-state"><p class="empty-title">加载中…</p></div>';
@@ -980,6 +1050,8 @@
       breadcrumb = '监控台 / 业务服务';
     } else if (r === '/incidents') {
       breadcrumb = '监控台 / 告警事件';
+    } else if (r === '/notices') {
+      breadcrumb = '监控台 / 通知事件';
     } else if (r === '/config') {
       breadcrumb = '监控台 / 系统配置';
     }
@@ -1008,6 +1080,8 @@
       html = renderServices();
     } else if (r === '/incidents') {
       html = renderIncidents();
+    } else if (r === '/notices') {
+      html = renderNotices();
     } else if (r === '/config') {
       html = renderConfig();
     } else {
@@ -1042,6 +1116,11 @@
         tasks.push(
           apiGet('/api/v1/incidents?status=' + encodeURIComponent(state.incidentFilter))
             .then(function (d) { state.incidents = d; })
+        );
+      } else if (r === '/notices') {
+        tasks.push(
+          apiGet('/api/v1/notices?status=' + encodeURIComponent(state.noticeFilter))
+            .then(function (d) { state.notices = d; })
         );
       } else if (r === '/config') {
         tasks.push(apiGet('/api/v1/config').then(function (d) { state.config = d; }));
@@ -1179,6 +1258,13 @@
     var filterBtn = e.target.closest('[data-inc-filter]');
     if (filterBtn) {
       state.incidentFilter = filterBtn.getAttribute('data-inc-filter');
+      fetchAndRender();
+      return;
+    }
+
+    var noticeFilterBtn = e.target.closest('[data-notice-filter]');
+    if (noticeFilterBtn) {
+      state.noticeFilter = noticeFilterBtn.getAttribute('data-notice-filter');
       fetchAndRender();
       return;
     }
